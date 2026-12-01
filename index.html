@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ศึกประลองดูเวลาเข็มนาฬิกา (คณิต ป.2)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Mali:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* สีฝั่งซ้าย: สีฟ้า */
+      --p1-color: #00c8ff;
+      --p1-light: #80e5ff;
+      --p1-bg: rgba(0, 150, 220, 0.24);
+      --p1-glow: rgba(0, 200, 255, 0.6);
+
+      /* สีฝั่งขวา: สีชมพู */
+      --p2-color: #ff4da6;
+      --p2-light: #ffb3d9;
+      --p2-bg: rgba(230, 45, 135, 0.24);
+      --p2-glow: rgba(255, 77, 166, 0.6);
+
+      /* สีธีมหลัก: สีส้มและสีม่วงนาฬิกา */
+      --q-orange: #ff8c00;
+      --q-orange-light: #ffb84d;
+      --q-orange-glow: rgba(255, 140, 0, 0.55);
+      --clock-purple: #a855f7;
+      --clock-face: #ede9fe;
+
+      --gold: #ffd700;
+      --green: #00e676;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Mali', cursive, sans-serif;
+      background: #070d1c;
+      color: #ffffff;
+    }
+
+    @keyframes pulseActive {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
+
+    @keyframes clockFloatPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 28px rgba(168, 85, 247, 0.55)); }
+      50% { transform: scale(1.03); filter: drop-shadow(0 0 42px rgba(255, 184, 77, 0.8)); }
+    }
+
+    @keyframes demoSpinMinute {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes demoSpinHour {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(30deg); }
+    }
+
+    @keyframes bounceAvatar {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -62%) scale(1.12); }
+    }
+
+    @keyframes bouncePop {
+      0% { transform: scale(0.88); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      10% { transform: translate(-10px, -6px) rotate(-0.7deg); }
+      20% { transform: translate(10px, 5px) rotate(0.7deg); }
+      30% { transform: translate(-8px, 6px) rotate(-0.5deg); }
+      40% { transform: translate(8px, -5px) rotate(0.5deg); }
+      50% { transform: translate(-6px, -3px) rotate(-0.3deg); }
+      60% { transform: translate(6px, 3px) rotate(0.3deg); }
+      70% { transform: translate(-4px, 2px) rotate(-0.2deg); }
+      80% { transform: translate(4px, -2px) rotate(0.2deg); }
+    }
+
+    .screen-shake-active {
+      animation: screenShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      box-shadow: inset 0 0 55px rgba(255, 23, 68, 0.65);
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(6, 12, 26, 0.72) 0%, rgba(10, 18, 38, 0.86) 100%),
+        url('./a1.jep'),
+        url('./a1.jpeg'),
+        url('./a1.jpg'),
+        radial-gradient(circle at center, #1b284d 0%, #060a14 100%);
+      background-size: cover;
+      background-position: center;
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 220;
+    }
+
+    .corner-btn-size {
+      width: clamp(36px, 4.5vw, 50px);
+      height: clamp(36px, 4.5vw, 50px);
+      border-radius: clamp(10px, 1.5vw, 14px);
+      border: 2.5px solid var(--q-orange);
+      background: rgba(12, 22, 45, 0.92);
+      box-shadow: 0 0 12px rgba(255, 140, 0, 0.45);
+      flex-shrink: 0;
+    }
+
+    #creator-logo {
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    #btn-audio {
+      color: #fff;
+      font-size: clamp(16px, 2.3vw, 22px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;
+      z-index: 250;
+    }
+
+    #btn-audio:hover {
+      transform: scale(1.08);
+    }
+
+    /* =========================================
+       หน้าเปิดเกม: รูปนาฬิกาขนาดใหญ่พอดีหน้าจอ คลิกเพื่อเข้าสู่หน้าเลือกตัวผู้เล่น
+       ========================================= */
+    .intro-clock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 180;
+      background:
+        radial-gradient(circle at center, rgba(35, 22, 78, 0.94) 0%, rgba(6, 11, 24, 0.98) 100%);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)) 16px;
+      cursor: pointer;
+    }
+
+    .intro-clock-screen.hidden {
+      display: none;
+    }
+
+    .intro-clock-wrapper {
+      width: min(76vw, 72dvh, 520px);
+      height: min(76vw, 72dvh, 520px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: clockFloatPulse 2.6s infinite ease-in-out;
+      transition: transform 0.2s ease;
+    }
+
+    .intro-clock-wrapper:active {
+      transform: scale(0.95);
+    }
+
+    .intro-clock-wrapper svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .intro-tap-hint {
+      margin-top: clamp(14px, 2.5vh, 24px);
+      padding: 10px 26px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--q-orange), var(--gold));
+      color: #111827;
+      font-size: clamp(1rem, 2.5vw, 1.45rem);
+      font-weight: 700;
+      box-shadow: 0 0 24px rgba(255, 140, 0, 0.6);
+      animation: pulseActive 1.4s infinite ease-in-out;
+    }
+
+    /* =========================================
+       แถบแสดงคะแนนและเวลาด้านบนสุด
+       ========================================= */
+    .top-scoreboard {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(5px, 1vh, 9px) clamp(8px, 1.5vw, 14px);
+      background: rgba(8, 15, 32, 0.9);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+      gap: clamp(4px, 1vw, 10px);
+      flex-shrink: 0;
+    }
+
+    .hud-center-group {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(4px, 1vw, 10px);
+      min-width: 0;
+    }
+
+    .player-hud {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 0.8vw, 8px);
+      padding: clamp(4px, 0.7vh, 6px) clamp(7px, 1.2vw, 14px);
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: clamp(0.75rem, 1.7vw, 1.1rem);
+      transition: all 0.3s ease;
+      white-space: nowrap;
+    }
+
+    .player-hud.p1 {
+      background: var(--p1-bg);
+      border: 2px solid var(--p1-color);
+      color: var(--p1-light);
+    }
+
+    .player-hud.p1.active-turn {
+      background: var(--p1-color);
+      color: #031528;
+      box-shadow: 0 0 18px var(--p1-glow);
+    }
+
+    .player-hud.p2 {
+      background: var(--p2-bg);
+      border: 2px solid var(--p2-color);
+      color: var(--p2-light);
+    }
+
+    .player-hud.p2.active-turn {
+      background: var(--p2-color);
+      color: #ffffff;
+      box-shadow: 0 0 18px var(--p2-glow);
+    }
+
+    .hud-avatar {
+      font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+      line-height: 1;
+    }
+
+    .hud-badge {
+      font-family: 'Fredoka', sans-serif;
+      background: rgba(0, 0, 0, 0.32);
+      padding: 1px clamp(7px, 1vw, 10px);
+      border-radius: 9px;
+      font-size: clamp(0.88rem, 1.9vw, 1.25rem);
+    }
+
+    .timer-pill {
+      font-family: 'Fredoka', sans-serif;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      padding: 1px clamp(6px, 0.9vw, 9px);
+      border-radius: 9px;
+      font-size: clamp(0.76rem, 1.6vw, 1.08rem);
+    }
+
+    .timer-pill.low-time {
+      background: #ff1744;
+      color: #fff;
+      border-color: #fff;
+      animation: pulseActive 0.6s infinite;
+    }
+
+    .round-badge {
+      background: rgba(255, 140, 0, 0.22);
+      border: 2px solid var(--q-orange);
+      color: #ffd180;
+      padding: clamp(4px, 0.7vh, 6px) clamp(9px, 1.4vw, 15px);
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: clamp(0.78rem, 1.8vw, 1.15rem);
+      white-space: nowrap;
+    }
+
+    /* =========================================
+       ลู่วิ่งเข้าหาเส้นชัยตรงกลางด้านบน
+       ========================================= */
+    .race-track-wrapper {
+      width: 100%;
+      max-width: min(740px, 94vw);
+      margin: clamp(15px, 2.2vh, 20px) auto 2px auto;
+      padding: 2px 12px 0 12px;
+      z-index: 15;
+      flex-shrink: 0;
+    }
+
+    .race-track {
+      position: relative;
+      height: clamp(28px, 4.2vh, 38px);
+      border-radius: 20px;
+      background: linear-gradient(90deg, rgba(0, 200, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 77, 166, 0.28) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+    }
+
+    .finish-line-center {
+      position: absolute;
+      left: 50%;
+      top: -3px;
+      bottom: -3px;
+      transform: translateX(-50%);
+      width: 10px;
+      background: repeating-linear-gradient(
+        45deg,
+        #ffffff,
+        #ffffff 5px,
+        #111111 5px,
+        #111111 10px
+      );
+      border: 2px solid var(--gold);
+      border-radius: 6px;
+      box-shadow: 0 0 14px var(--gold);
+      z-index: 2;
+    }
+
+    .finish-flag-label {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--gold);
+      color: #111;
+      font-size: clamp(0.66rem, 1.4vw, 0.82rem);
+      font-weight: 700;
+      padding: 1px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      z-index: 3;
+    }
+
+    .racer-token {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(1.35rem, 2.9vw, 1.8rem);
+      z-index: 5;
+      transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
+      animation: bounceAvatar 1.4s infinite ease-in-out;
+    }
+
+    #racer-p1 { left: 6%; }
+    #racer-p2 { left: 94%; }
+
+    /* =========================================
+       โซนนาฬิกาขนาดใหญ่ตรงกลาง (เน้นภาพหน้าปัดนาฬิกา ป.2)
+       ========================================= */
+    .clock-arena {
+      flex: 1.15;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 10px;
+      z-index: 10;
+      position: relative;
+    }
+
+    .clock-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      max-height: 100%;
+      width: 100%;
+    }
+
+    .clock-svg-container {
+      height: 100%;
+      max-height: clamp(210px, 41vh, 380px);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.65));
+    }
+
+    #teaching-clock-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .clock-hand-group {
+      transition: transform 0.75s cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+
+    .feedback-banner {
+      margin-top: 2px;
+      min-height: clamp(22px, 3vh, 28px);
+      padding: 2px 14px;
+      border-radius: 12px;
+      font-size: clamp(0.88rem, 2.1vw, 1.25rem);
+      font-weight: 700;
+      text-align: center;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    /* =========================================
+       พื้นที่ 2 ทีม ซ้าย (สีฟ้า) - ขวา (สีชมพู)
+       ========================================= */
+    .teams-split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(8px, 1.5vw, 14px);
+      padding: 4px clamp(10px, 1.8vw, 16px) clamp(8px, 1.4vh, 14px) clamp(10px, 1.8vw, 16px);
+      overflow: hidden;
+    }
+
+    .team-panel {
+      height: 100%;
+      min-height: 0;
+      border-radius: clamp(18px, 2.4vw, 26px);
+      padding: clamp(6px, 1.1vh, 14px) clamp(8px, 1.5vw, 16px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.35s ease;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+    }
+
+    .team-panel.left-team {
+      background: linear-gradient(160deg, rgba(0, 145, 220, 0.26), rgba(4, 22, 46, 0.92));
+      border: 3px solid var(--p1-color);
+    }
+
+    .team-panel.right-team {
+      background: linear-gradient(200deg, rgba(235, 50, 140, 0.26), rgba(44, 6, 26, 0.92));
+      border: 3px solid var(--p2-color);
+    }
+
+    .team-panel.inactive {
+      opacity: 0.34;
+      filter: grayscale(0.55);
+      pointer-events: none;
+    }
+
+    .team-panel.active {
+      opacity: 1;
+      filter: none;
+      animation: pulseActive 2.2s infinite ease-in-out;
+    }
+
+    .team-panel.left-team.active {
+      box-shadow: 0 0 26px var(--p1-glow), inset 0 0 16px rgba(0, 200, 255, 0.2);
+    }
+
+    .team-panel.right-team.active {
+      box-shadow: 0 0 26px var(--p2-glow), inset 0 0 16px rgba(255, 77, 166, 0.2);
+    }
+
+    .team-header {
+      text-align: center;
+      flex-shrink: 0;
+      width: 100%;
+    }
+
+    .team-title {
+      font-size: clamp(0.88rem, 2vw, 1.35rem);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .left-team .team-title { color: var(--p1-color); }
+    .right-team .team-title { color: var(--p2-color); }
+
+    /* กล่องกรอกคำตอบ: __ นาฬิกา __ นาที */
+    .time-input-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 0.8vw, 8px);
+      margin: clamp(4px, 0.7vh, 7px) 0;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+    }
+
+    .time-field-box {
+      font-family: 'Fredoka', 'Mali', sans-serif;
+      min-width: clamp(44px, 6.5vw, 68px);
+      height: clamp(34px, 4.8vh, 46px);
+      border-radius: 11px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      font-size: clamp(1.1rem, 2.4vw, 1.55rem);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      padding: 0 6px;
+    }
+
+    .time-field-box.hour-box.focused {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.26);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      transform: scale(1.06);
+    }
+
+    .time-field-box.min-box.focused {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.26);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+      transform: scale(1.06);
+    }
+
+    .time-unit-label {
+      font-size: clamp(0.78rem, 1.7vw, 1.05rem);
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+    }
+
+    .numpad {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: clamp(3px, 0.7vh, 7px);
+      width: 100%;
+      max-width: 310px;
+      max-height: 245px;
+      margin: auto 0;
+    }
+
+    .num-btn {
+      font-family: 'Fredoka', 'Mali', sans-serif;
+      font-size: clamp(1rem, 2.2vw, 1.45rem);
+      font-weight: 700;
+      width: 100%;
+      height: 100%;
+      border-radius: clamp(9px, 1.4vw, 14px);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .num-btn:active {
+      transform: scale(0.92);
+    }
+
+    .left-team .num-btn:hover {
+      background: rgba(0, 200, 255, 0.35);
+      border-color: var(--p1-color);
+    }
+
+    .right-team .num-btn:hover {
+      background: rgba(255, 77, 166, 0.35);
+      border-color: var(--p2-color);
+    }
+
+    .num-btn.clear-btn {
+      background: rgba(255, 140, 0, 0.25);
+      border-color: var(--q-orange);
+      color: #ffd180;
+      font-family: 'Mali', sans-serif;
+      font-size: clamp(0.82rem, 1.8vw, 1.1rem);
+    }
+
+    .num-btn.submit-btn {
+      background: linear-gradient(135deg, #00c853, #00e676);
+      border-color: #ffffff;
+      color: #041c0d;
+      font-family: 'Mali', sans-serif;
+      font-size: clamp(0.82rem, 1.8vw, 1.1rem);
+      box-shadow: 0 0 10px rgba(0, 230, 118, 0.45);
+    }
+
+    /* =========================================
+       หน้าจอเลือกตัวละคร & หน้าจอจบเกม
+       ========================================= */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(5, 10, 22, 0.92);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: calc(12px + var(--safe-top)) 14px calc(12px + var(--safe-bottom)) 14px;
+      overflow-y: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      position: relative;
+      z-index: 160;
+      max-width: 740px;
+      width: 96%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(12, 22, 46, 0.96);
+      border: 3px solid var(--q-orange);
+      border-radius: 26px;
+      padding: clamp(14px, 2.5vh, 28px) clamp(14px, 2.5vw, 22px);
+      box-shadow: 0 0 40px rgba(255, 140, 0, 0.35);
+      animation: bouncePop 0.45s ease;
+    }
+
+    .title-hero {
+      font-size: clamp(1.75rem, 4.6vw, 3rem);
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--p1-color), var(--q-orange-light), var(--p2-color));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .instructions-subtle {
+      font-size: clamp(0.78rem, 1.7vw, 0.94rem);
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: clamp(10px, 2vh, 16px);
+    }
+
+    .legend-pills {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .legend-pill {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .legend-pill.hour {
+      background: rgba(56, 189, 248, 0.2);
+      border: 2px solid #38bdf8;
+      color: #7dd3fc;
+    }
+
+    .legend-pill.min {
+      background: rgba(250, 204, 21, 0.2);
+      border: 2px solid #facc15;
+      color: #fef08a;
+    }
+
+    .char-select-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: clamp(12px, 2.2vh, 20px);
+    }
+
+    .char-box {
+      padding: 10px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .char-box.p1 {
+      background: rgba(0, 200, 255, 0.12);
+      border: 2.5px solid var(--p1-color);
+    }
+
+    .char-box.p2 {
+      background: rgba(255, 77, 166, 0.12);
+      border: 2.5px solid var(--p2-color);
+    }
+
+    .char-box-title {
+      font-weight: 700;
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+    }
+
+    .char-box.p1 .char-box-title { color: var(--p1-color); }
+    .char-box.p2 .char-box-title { color: var(--p2-color); }
+
+    .avatar-options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .avatar-choice {
+      width: clamp(34px, 4.5vw, 40px);
+      height: clamp(34px, 4.5vw, 40px);
+      border-radius: 11px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      font-size: clamp(1.25rem, 2.2vw, 1.45rem);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .avatar-choice:hover {
+      transform: scale(1.12);
+    }
+
+    .char-box.p1 .avatar-choice.selected {
+      border-color: var(--p1-color);
+      background: rgba(0, 200, 255, 0.35);
+      box-shadow: 0 0 12px var(--p1-glow);
+      transform: scale(1.12);
+    }
+
+    .char-box.p2 .avatar-choice.selected {
+      border-color: var(--p2-color);
+      background: rgba(255, 77, 166, 0.35);
+      box-shadow: 0 0 12px var(--p2-glow);
+      transform: scale(1.12);
+    }
+
+    .primary-btn {
+      font-family: 'Mali', sans-serif;
+      font-size: clamp(1.05rem, 2.4vw, 1.4rem);
+      font-weight: 700;
+      padding: clamp(11px, 1.8vh, 14px) clamp(28px, 4vw, 38px);
+      border-radius: 20px;
+      border: none;
+      cursor: pointer;
+      color: #111;
+      background: linear-gradient(90deg, var(--q-orange), var(--gold));
+      box-shadow: 0 0 22px rgba(255, 140, 0, 0.55);
+      transition: transform 0.2s;
+    }
+
+    .primary-btn:hover {
+      transform: scale(1.05);
+    }
+
+    .final-scores {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .final-team-box {
+      padding: 14px;
+      border-radius: 18px;
+      font-weight: 700;
+    }
+
+    .final-team-box.p1 {
+      background: rgba(0, 200, 255, 0.18);
+      border: 2.5px solid var(--p1-color);
+      color: var(--p1-color);
+    }
+
+    .final-team-box.p2 {
+      background: rgba(255, 77, 166, 0.18);
+      border: 2.5px solid var(--p2-color);
+      color: var(--p2-color);
+    }
+
+    .final-big-num {
+      font-family: 'Fredoka', sans-serif;
+      font-size: clamp(2rem, 4.5vw, 2.5rem);
+      color: #ffffff;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 680px) {
+      .hud-label-text {
+        display: none;
+      }
+      .char-select-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 600px) {
+      .race-track-wrapper {
+        margin-top: 14px;
+      }
+      .clock-svg-container {
+        max-height: 36vh;
+      }
+      .time-field-box {
+        height: 30px;
+        min-width: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Canvas พลุโปรยจากบนลงล่างเมื่อตอบถูก + พลุฉลองจบเกม -->
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- แถบคะแนนและเวลาด้านบนสุด -->
+  <header class="top-scoreboard">
+    <img id="creator-logo" class="corner-btn-size" src="./a.jeg" onerror="this.onerror=null; this.src='./a.jpeg';" alt="โลโก้ผู้สร้าง" />
+
+    <div class="hud-center-group">
+      <div class="player-hud p1 active-turn" id="top-p1-card">
+        <span class="hud-avatar" id="hud-avatar-1">🥷🏻</span>
+        <span class="hud-label-text">ผู้เล่น 1</span>
+        <span class="hud-badge" id="p1-score">0</span>
+        <span class="timer-pill" id="timer-p1">⏱️ 01:00</span>
+      </div>
+
+      <div class="round-badge" id="round-badge">ข้อที่ 1 / 10</div>
+
+      <div class="player-hud p2" id="top-p2-card">
+        <span class="timer-pill" id="timer-p2">⏱️ 01:00</span>
+        <span class="hud-badge" id="p2-score">0</span>
+        <span class="hud-label-text">ผู้เล่น 2</span>
+        <span class="hud-avatar" id="hud-avatar-2">🤴🏻</span>
+      </div>
+    </div>
+
+    <button id="btn-audio" class="corner-btn-size" title="เปิด/ปิดเสียง">🔊</button>
+  </header>
+
+  <!-- เส้นชัยตรงกลางด้านบน -->
+  <div class="race-track-wrapper">
+    <div class="race-track">
+      <span class="finish-flag-label">🏁 เส้นชัย</span>
+      <div class="finish-line-center"></div>
+      <div class="racer-token" id="racer-p1">🥷🏻</div>
+      <div class="racer-token" id="racer-p2">🤴🏻</div>
+    </div>
+  </div>
+
+  <!-- โซนภาพนาฬิกาสื่อการสอนขนาดใหญ่ตรงกลาง -->
+  <section class="clock-arena">
+    <div class="clock-stage">
+      <div class="clock-svg-container">
+        <svg id="teaching-clock-svg" viewBox="20 50 380 380" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#1e1b4b" flood-opacity="0.28"/>
+            </filter>
+            <filter id="handShadow" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="1" dy="3" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.35"/>
+            </filter>
+          </defs>
+
+          <!-- ขอบวงกลมนาฬิกาสีม่วง -->
+          <circle cx="210" cy="240" r="184" fill="#a855f7" stroke="#1e1b4b" stroke-width="4"/>
+          <!-- หน้าปัดสีม่วงพาสเทลอ่อน -->
+          <circle cx="210" cy="240" r="165" fill="#ede9fe" stroke="#1e1b4b" stroke-width="3"/>
+
+          <!-- กลุ่มขีดบอกนาที 60 ขีดรอบหน้าปัด -->
+          <g id="clock-ticks-layer"></g>
+
+          <!-- กลุ่มการ์ดตัวเลข 1-12 แบบแผ่นพับ -->
+          <g id="clock-numbers-layer"></g>
+
+          <!-- เข็มสั้นสีฟ้า (ชั่วโมง) -->
+          <g id="hour-hand-group" class="clock-hand-group" transform="rotate(0 210 240)" filter="url(#handShadow)">
+            <path d="M 201,246 L 201,188 L 192,188 L 210,166 L 228,188 L 219,188 L 219,246 Z"
+                  fill="#0284c7" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>
+
+          <!-- เข็มยาวสีเหลือง (นาที): ปลายแหลมชนขอบการ์ดตัวเลขพอดี -->
+          <g id="minute-hand-group" class="clock-hand-group" transform="rotate(90 210 240)" filter="url(#handShadow)">
+            <path d="M 203,246 L 203,160 L 195,160 L 210,138 L 225,160 L 217,160 L 217,246 Z"
+                  fill="#facc15" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>
+
+          <!-- หมุดทองเหลืองตรงกลางเข็มนาฬิกา -->
+          <circle cx="210" cy="240" r="11" fill="#eab308" stroke="#1e1b4b" stroke-width="2.8"/>
+          <circle cx="207.5" cy="237.5" r="3.5" fill="#fef08a"/>
+        </svg>
+      </div>
+      <div class="feedback-banner" id="feedback-msg"></div>
+    </div>
+  </section>
+
+  <!-- แบ่ง 2 ทีม ซ้าย (สีฟ้า) - ขวา (สีชมพู) -->
+  <main class="teams-split">
+    <!-- ฝั่งซ้าย -->
+    <div class="team-panel left-team active" id="panel-p1">
+      <div class="team-header">
+        <div class="team-title"><span id="panel-avatar-1">🥷🏻</span> ผู้เล่น 1 (ซ้าย)</div>
+      </div>
+
+      <div class="time-input-row">
+        <div class="time-field-box hour-box focused" id="p1-hour-box" onclick="selectTimeField(1, 'hour')">?</div>
+        <span class="time-unit-label">นาฬิกา</span>
+        <div class="time-field-box min-box" id="p1-min-box" onclick="selectTimeField(1, 'min')">?</div>
+        <span class="time-unit-label">นาที</span>
+      </div>
+
+      <div class="numpad" data-player="1"></div>
+    </div>
+
+    <!-- ฝั่งขวา -->
+    <div class="team-panel right-team inactive" id="panel-p2">
+      <div class="team-header">
+        <div class="team-title"><span id="panel-avatar-2">🤴🏻</span> ผู้เล่น 2 (ขวา)</div>
+      </div>
+
+      <div class="time-input-row">
+        <div class="time-field-box hour-box focused" id="p2-hour-box" onclick="selectTimeField(2, 'hour')">?</div>
+        <span class="time-unit-label">นาฬิกา</span>
+        <div class="time-field-box min-box" id="p2-min-box" onclick="selectTimeField(2, 'min')">?</div>
+        <span class="time-unit-label">นาที</span>
+      </div>
+
+      <div class="numpad" data-player="2"></div>
+    </div>
+  </main>
+
+  <!-- หน้าแรกสุด: รูปนาฬิกาขนาดใหญ่พอดีหน้าจอ คลิกที่รูปนาฬิกาเพื่อไปหน้าเลือกตัวผู้เล่น -->
+  <div class="intro-clock-screen" id="intro-clock-overlay" title="คลิกที่รูปนาฬิกาเพื่อเข้าสู่หน้าเลือกตัวผู้เล่น">
+    <div class="intro-clock-wrapper" id="intro-clock-target">
+      <svg id="intro-clock-svg" viewBox="20 50 380 380" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="introCardShadow" x="-15%" y="-15%" width="130%" height="130%">
+            <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#1e1b4b" flood-opacity="0.28"/>
+          </filter>
+          <filter id="introHandShadow" x="-25%" y="-25%" width="150%" height="150%">
+            <feDropShadow dx="1" dy="3" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.35"/>
+          </filter>
+        </defs>
+
+        <!-- ขอบวงกลมนาฬิกาสีม่วง -->
+        <circle cx="210" cy="240" r="184" fill="#a855f7" stroke="#1e1b4b" stroke-width="4"/>
+        <!-- หน้าปัดสีม่วงพาสเทลอ่อน -->
+        <circle cx="210" cy="240" r="165" fill="#ede9fe" stroke="#1e1b4b" stroke-width="3"/>
+
+        <g id="intro-clock-ticks-layer"></g>
+        <g id="intro-clock-numbers-layer"></g>
+
+        <!-- เข็มสั้นสีฟ้า -->
+        <g transform="rotate(300 210 240)" filter="url(#introHandShadow)">
+          <path d="M 201,246 L 201,188 L 192,188 L 210,166 L 228,188 L 219,188 L 219,246 Z"
+                fill="#0284c7" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+        </g>
+
+        <!-- เข็มยาวสีเหลือง -->
+        <g transform="rotate(60 210 240)" filter="url(#introHandShadow)">
+          <path d="M 203,246 L 203,160 L 195,160 L 210,138 L 225,160 L 217,160 L 217,246 Z"
+                fill="#facc15" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+        </g>
+
+        <!-- หมุดทองเหลืองตรงกลาง -->
+        <circle cx="210" cy="240" r="11" fill="#eab308" stroke="#1e1b4b" stroke-width="2.8"/>
+        <circle cx="207.5" cy="237.5" r="3.5" fill="#fef08a"/>
+      </svg>
+    </div>
+    <div class="intro-tap-hint">👆 แตะที่นาฬิกาเพื่อเลือกผู้เล่น</div>
+  </div>
+
+  <!-- หน้าที่ 2: เลือกตัวละครผู้เล่น + คำชี้แจง -->
+  <div class="overlay-screen hidden" id="start-overlay">
+    <div class="overlay-card">
+      <h1 class="title-hero">ศึกประลองดูเวลาเข็มนาฬิกา</h1>
+      <p class="instructions-subtle">
+        คำชี้แจง: สลับกันอ่านเวลาจากเข็มนาฬิกาฝั่งละ 1 ข้อ รวม 10 ข้อ (สุ่มจากคลัง 100 เวลาไม่ซ้ำรอบ)
+        เลือกช่อง <strong>นาฬิกา</strong> และช่อง <strong>นาที</strong> แล้วกดตัวเลขให้ถูกต้อง มีเวลาเล่นฝั่งละ 1 นาที
+      </p>
+
+      <div class="legend-pills">
+        <span class="legend-pill hour">🔵 เข็มสั้นสีฟ้า = บอกชั่วโมง (นาฬิกา)</span>
+        <span class="legend-pill min">🟡 เข็มยาวสีเหลือง = บอกนาที</span>
+      </div>
+
+      <div class="char-select-grid">
+        <div class="char-box p1">
+          <div class="char-box-title">🔵 เลือกตัวละคร ผู้เล่น 1 (ซ้าย)</div>
+          <div class="avatar-options" id="avatar-list-1"></div>
+        </div>
+        <div class="char-box p2">
+          <div class="char-box-title">🩷 เลือกตัวละคร ผู้เล่น 2 (ขวา)</div>
+          <div class="avatar-options" id="avatar-list-2"></div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btn-start">▶ เริ่มประลอง</button>
+    </div>
+  </div>
+
+  <!-- หน้าสรุปผล + พลุเต็มจอตลอดเวลา -->
+  <div class="overlay-screen hidden" id="end-overlay">
+    <div class="overlay-card">
+      <h2 class="title-hero" id="winner-title">🏆 ผู้เล่น(ซ้าย)ชนะ!</h2>
+      <p id="winner-subtitle" style="font-size: 1.05rem; color: #cbd5e1;">สรุปผลการแข่งขันทั้ง 10 ข้อ</p>
+      <div class="final-scores">
+        <div class="final-team-box p1">
+          <div id="final-name-1">🥷🏻 ผู้เล่น 1 (ฝั่งซ้าย)</div>
+          <div class="final-big-num" id="final-p1">0</div>
+          <div>คะแนน</div>
+        </div>
+        <div class="final-team-box p2">
+          <div id="final-name-2">🤴🏻 ผู้เล่น 2 (ฝั่งขวา)</div>
+          <div class="final-big-num" id="final-p2">0</div>
+          <div>คะแนน</div>
+        </div>
+      </div>
+      <button class="primary-btn" id="btn-restart">🔄 เล่นใหม่อีกครั้ง</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   1. วาดหน้าปัดนาฬิกา SVG สไตล์สื่อการสอน (ใช้ทั้งหน้าเปิดเกมและหน้าแข่งขัน)
+   ========================================================================== */
+const CARD_BORDER_COLORS = [
+  '#38bdf8', '#f472b6', '#fb923c', '#a3e635', '#c084fc', '#2dd4bf',
+  '#f87171', '#60a5fa', '#fbbf24', '#34d399', '#e879f9', '#818cf8'
+];
+
+function buildClockFaceLayers(ticksLayerId, numbersLayerId, cardIdPrefix, shadowFilterId) {
+  const cx = 210;
+  const cy = 240;
+  const ticksLayer = document.getElementById(ticksLayerId);
+  const numbersLayer = document.getElementById(numbersLayerId);
+
+  for (let m = 0; m < 60; m++) {
+    const angleRad = ((m * 6 - 90) * Math.PI) / 180;
+    const isHourTick = m % 5 === 0;
+    const rOuter = 160;
+    const rInner = isHourTick ? 149 : 154;
+
+    const x1 = cx + rInner * Math.cos(angleRad);
+    const y1 = cy + rInner * Math.sin(angleRad);
+    const x2 = cx + rOuter * Math.cos(angleRad);
+    const y2 = cy + rOuter * Math.sin(angleRad);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1.toFixed(1));
+    line.setAttribute('y1', y1.toFixed(1));
+    line.setAttribute('x2', x2.toFixed(1));
+    line.setAttribute('y2', y2.toFixed(1));
+    line.setAttribute('stroke', isHourTick ? '#4c1d95' : '#94a3b8');
+    line.setAttribute('stroke-width', isHourTick ? '3' : '1.5');
+    line.setAttribute('stroke-linecap', 'round');
+    ticksLayer.appendChild(line);
+  }
+
+  for (let num = 1; num <= 12; num++) {
+    const angleDeg = num * 30 - 90;
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const radius = 123;
+    const cardX = cx + radius * Math.cos(angleRad);
+    const cardY = cy + radius * Math.sin(angleRad);
+    const borderColor = CARD_BORDER_COLORS[(num - 1) % CARD_BORDER_COLORS.length];
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    if (cardIdPrefix) g.setAttribute('id', `${cardIdPrefix}-${num}`);
+    g.setAttribute('filter', `url(#${shadowFilterId})`);
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', (cardX - 21).toFixed(1));
+    rect.setAttribute('y', (cardY - 21).toFixed(1));
+    rect.setAttribute('width', '42');
+    rect.setAttribute('height', '42');
+    rect.setAttribute('rx', '8');
+    rect.setAttribute('fill', '#ffffff');
+    rect.setAttribute('stroke', borderColor);
+    rect.setAttribute('stroke-width', '3.5');
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    if (cardIdPrefix) text.setAttribute('id', `${cardIdPrefix}-text-${num}`);
+    text.setAttribute('x', cardX.toFixed(1));
+    text.setAttribute('y', (cardY + 8).toFixed(1));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-family', "'Fredoka', 'Mali', sans-serif");
+    text.setAttribute('font-weight', '700');
+    text.setAttribute('font-size', '23');
+    text.setAttribute('fill', '#1e1b4b');
+    text.textContent = String(num);
+
+    g.appendChild(rect);
+    g.appendChild(text);
+    numbersLayer.appendChild(g);
+  }
+}
+
+function initTeachingClockSVG() {
+  buildClockFaceLayers('intro-clock-ticks-layer', 'intro-clock-numbers-layer', '', 'introCardShadow');
+  buildClockFaceLayers('clock-ticks-layer', 'clock-numbers-layer', 'clock-card', 'cardShadow');
+}
+
+function resetClockCardsToHours() {
+  for (let num = 1; num <= 12; num++) {
+    const textEl = document.getElementById(`clock-card-text-${num}`);
+    const cardGroup = document.getElementById(`clock-card-${num}`);
+    const rectEl = cardGroup.querySelector('rect');
+    textEl.textContent = String(num);
+    textEl.setAttribute('font-size', '23');
+    textEl.setAttribute('fill', '#1e1b4b');
+    rectEl.setAttribute('fill', '#ffffff');
+  }
+}
+
+function flipMinuteCardHint(minute) {
+  const numPos = minute === 0 ? 12 : minute / 5;
+  const textEl = document.getElementById(`clock-card-text-${numPos}`);
+  const cardGroup = document.getElementById(`clock-card-${numPos}`);
+  const rectEl = cardGroup.querySelector('rect');
+  if (textEl && rectEl) {
+    textEl.textContent = `:${String(minute).padStart(2, '0')}`;
+    textEl.setAttribute('font-size', '19');
+    textEl.setAttribute('fill', '#b45309');
+    rectEl.setAttribute('fill', '#fef08a');
+  }
+}
+
+function setClockHands(hour, minute) {
+  resetClockCardsToHours();
+  const hourAngle = ((hour % 12) + minute / 60) * 30;
+  const minuteAngle = minute * 6;
+
+  document.getElementById('hour-hand-group').setAttribute('transform', `rotate(${hourAngle} 210 240)`);
+  document.getElementById('minute-hand-group').setAttribute('transform', `rotate(${minuteAngle} 210 240)`);
+}
+
+/* ==========================================================================
+   2. ระบบเสียงดนตรีจังหวะเร็วสนุกๆ + เสียงดีใจเมื่อตอบถูก + เสียงตอบผิด
+   ========================================================================== */
+class FastArcadeSound {
+  constructor() {
+    this.ctx = null;
+    this.isMuted = false;
+    this.bgmTimer = null;
+    this.step = 0;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (!this.bgmTimer) this.startUpbeatBGM();
+  }
+
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    document.getElementById('btn-audio').textContent = this.isMuted ? '🔇' : '🔊';
+    if (!this.isMuted) {
+      this.unlock();
+      this.tap();
+    }
+  }
+
+  playTone(freq, type = 'triangle', dur = 0.12, vol = 0.15, delay = 0) {
+    if (this.isMuted || !this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
+  tap() {
+    this.playTone(680, 'triangle', 0.06, 0.16);
+  }
+
+  cheerCorrect() {
+    const chord1 = [523.25, 659.25, 783.99];
+    chord1.forEach(f => this.playTone(f, 'triangle', 0.16, 0.14, 0));
+    this.playTone(659.25, 'square', 0.12, 0.13, 0.11);
+    this.playTone(783.99, 'square', 0.12, 0.13, 0.21);
+    const chord2 = [1046.50, 1318.51, 1567.98];
+    chord2.forEach(f => this.playTone(f, 'triangle', 0.36, 0.18, 0.31));
+  }
+
+  wrong() {
+    this.playTone(240, 'sawtooth', 0.18, 0.22, 0);
+    this.playTone(175, 'sawtooth', 0.32, 0.22, 0.15);
+  }
+
+  win() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, i) => {
+      this.playTone(f, 'triangle', 0.25, 0.22, i * 0.11);
+    });
+  }
+
+  startUpbeatBGM() {
+    const leadMelody = [
+      523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+      523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00
+    ];
+    const bassLine = [
+      130.81, 196.00, 130.81, 196.00, 174.61, 220.00, 174.61, 220.00,
+      130.81, 196.00, 130.81, 196.00, 196.00, 246.94, 130.81, 196.00
+    ];
+
+    this.bgmTimer = setInterval(() => {
+      if (this.isMuted || !this.ctx || this.ctx.state !== 'running') return;
+      const idx = this.step % leadMelody.length;
+      this.playTone(leadMelody[idx], 'triangle', 0.14, 0.04, 0);
+      this.playTone(bassLine[idx], 'sine', 0.15, 0.055, 0);
+      this.step++;
+    }, 185);
+  }
+}
+
+const sfx = new FastArcadeSound();
+
+/* ==========================================================================
+   3. คลังโจทย์เวลาเข็มนาฬิกา ป.2 จำนวน 100 เวลา (1-12 นาฬิกา, ช่วงละ 5 นาที)
+   ========================================================================== */
+function build100ClockBank() {
+  const allTimes = [];
+  for (let hour = 1; hour <= 12; hour++) {
+    for (let minute = 0; minute < 60; minute += 5) {
+      allTimes.push({
+        id: `${hour}:${minute}`,
+        hour,
+        minute
+      });
+    }
+  }
+  return shuffleArray(allTimes).slice(0, 100);
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const CLOCK_BANK_100 = build100ClockBank();
+const USED_CLOCK_STORAGE_KEY = 'clock_p2_battle_100_used_v1';
+
+function loadUsedClockIds() {
+  try {
+    const raw = localStorage.getItem(USED_CLOCK_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function saveUsedClockIds(ids) {
+  try {
+    localStorage.setItem(USED_CLOCK_STORAGE_KEY, JSON.stringify(ids));
+  } catch (e) {}
+}
+
+function draw10UniqueClocksFromBank() {
+  let usedIds = loadUsedClockIds();
+  let available = CLOCK_BANK_100.filter(q => !usedIds.includes(q.id));
+
+  if (available.length < 10) {
+    const last10 = usedIds.slice(-10);
+    usedIds = [...last10];
+    available = CLOCK_BANK_100.filter(q => !usedIds.includes(q.id));
+  }
+
+  const picked = shuffleArray(available).slice(0, 10);
+  const updatedUsed = [...usedIds, ...picked.map(q => q.id)];
+  saveUsedClockIds(updatedUsed);
+  return picked;
+}
+
+/* ==========================================================================
+   4. รายชื่อตัวละคร & สถานะเกม
+   ========================================================================== */
+const AVATARS = ['🥷🏻', '🤴🏻', '🧛‍♀️', '😼', '👹', '👻', '🤠', '👾', '🧝🏻‍♀️', '🧚🏼', '🧞‍♂️', '🐲', '☃️'];
+
+const game = {
+  avatars: { 1: '🥷🏻', 2: '🤴🏻' },
+  questions: [],
+  currentIndex: 0,
+  activePlayer: 1,
+  scores: { 1: 0, 2: 0 },
+  timeLeft: { 1: 60, 2: 60 },
+  timerInterval: null,
+  inputHour: '',
+  inputMin: '',
+  activeField: 'hour',
+  isLocked: false,
+  isGameOver: false
+};
+
+function renderAvatarSelectors() {
+  [1, 2].forEach(player => {
+    const container = document.getElementById(`avatar-list-${player}`);
+    container.innerHTML = '';
+    AVATARS.forEach(emoji => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'avatar-choice' + (game.avatars[player] === emoji ? ' selected' : '');
+      btn.textContent = emoji;
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        sfx.tap();
+        game.avatars[player] = emoji;
+        renderAvatarSelectors();
+      });
+      container.appendChild(btn);
+    });
+  });
+}
+
+/* ==========================================================================
+   5. สร้างแป้นพิมพ์ตัวเลขทั้ง 2 ฝั่ง และระบบเลือกช่อง นาฬิกา / นาที
+   ========================================================================== */
+const keysLayout = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'ลบ', '0', 'ตอบ'];
+
+document.querySelectorAll('.numpad').forEach(pad => {
+  const player = Number(pad.dataset.player);
+  keysLayout.forEach(key => {
+    const btn = document.createElement('button');
+    btn.className = 'num-btn';
+    btn.textContent = key;
+    if (key === 'ลบ') btn.classList.add('clear-btn');
+    if (key === 'ตอบ') btn.classList.add('submit-btn');
+    btn.addEventListener('click', () => handleKeyPress(player, key));
+    pad.appendChild(btn);
+  });
+});
+
+function selectTimeField(player, field) {
+  if (game.isLocked || game.isGameOver || player !== game.activePlayer) return;
+  sfx.unlock();
+  sfx.tap();
+  game.activeField = field;
+  updateInputBoxesUI();
+}
+
+function updateInputBoxesUI() {
+  const p = game.activePlayer;
+  const hBox = document.getElementById(`p${p}-hour-box`);
+  const mBox = document.getElementById(`p${p}-min-box`);
+
+  hBox.textContent = game.inputHour || '?';
+  mBox.textContent = game.inputMin || '?';
+
+  hBox.classList.toggle('focused', game.activeField === 'hour');
+  mBox.classList.toggle('focused', game.activeField === 'min');
+}
+
+/* ==========================================================================
+   6. ระบบเอฟเฟกต์พลุจากบนจอลงล่างจอ & จอสั่นเมื่อตอบผิด
+   ========================================================================== */
+const fxCanvas = document.getElementById('fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+let fxAnimId = null;
+let fxParticles = [];
+let victoryLoopActive = false;
+
+function resizeFxCanvas() {
+  fxCanvas.width = window.innerWidth;
+  fxCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeFxCanvas);
+resizeFxCanvas();
+
+function triggerTopDownFireworks(teamColor) {
+  const palette = [teamColor, '#ffd700', '#00e676', '#ffffff', '#ff8c00', '#00c8ff', '#ff4da6'];
+  const burstCount = 5;
+
+  for (let b = 0; b < burstCount; b++) {
+    const originX = (fxCanvas.width * (b + 1)) / (burstCount + 1) + (Math.random() * 50 - 25);
+    const originY = Math.random() * 65 + 20;
+
+    for (let i = 0; i < 34; i++) {
+      const spreadAngle = Math.PI * 0.12 + Math.random() * (Math.PI * 0.76);
+      const speed = Math.random() * 5.2 + 2.2;
+      fxParticles.push({
+        x: originX,
+        y: originY,
+        vx: Math.cos(spreadAngle) * speed,
+        vy: Math.sin(spreadAngle) * speed,
+        gravity: 0.14,
+        alpha: 1,
+        decay: Math.random() * 0.012 + 0.011,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        size: Math.random() * 4 + 2.2
+      });
+    }
+  }
+  ensureFxLoop();
+}
+
+function spawnFullVictoryFirework() {
+  const x = Math.random() * fxCanvas.width * 0.86 + fxCanvas.width * 0.07;
+  const y = Math.random() * fxCanvas.height * 0.48 + fxCanvas.height * 0.06;
+  const colors = ['#00c8ff', '#ff4da6', '#ff8c00', '#ffd700', '#00e676', '#ffffff'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+
+  for (let i = 0; i < 45; i++) {
+    const angle = (Math.PI * 2 * i) / 45;
+    const speed = Math.random() * 5.2 + 1.8;
+    fxParticles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      gravity: 0.05,
+      alpha: 1,
+      decay: 0.013,
+      color,
+      size: Math.random() * 3.5 + 1.8
+    });
+  }
+}
+
+function ensureFxLoop() {
+  if (fxAnimId) return;
+
+  function renderFx() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+    if (victoryLoopActive && Math.random() < 0.12) {
+      spawnFullVictoryFirework();
+    }
+
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const p = fxParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.gravity;
+      p.alpha -= p.decay;
+
+      if (p.alpha <= 0 || p.y > fxCanvas.height + 20) {
+        fxParticles.splice(i, 1);
+        continue;
+      }
+
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, p.alpha);
+      fxCtx.fillStyle = p.color;
+      fxCtx.shadowBlur = 10;
+      fxCtx.shadowColor = p.color;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.restore();
+    }
+
+    if (fxParticles.length > 0 || victoryLoopActive) {
+      fxAnimId = requestAnimationFrame(renderFx);
+    } else {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      fxAnimId = null;
+    }
+  }
+
+  fxAnimId = requestAnimationFrame(renderFx);
+}
+
+function stopVictoryFireworks() {
+  victoryLoopActive = false;
+  fxParticles = [];
+  if (fxAnimId) {
+    cancelAnimationFrame(fxAnimId);
+    fxAnimId = null;
+  }
+  fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+}
+
+function triggerScreenShake() {
+  const appEl = document.getElementById('app');
+  appEl.classList.remove('screen-shake-active');
+  void appEl.offsetWidth;
+  appEl.classList.add('screen-shake-active');
+  setTimeout(() => {
+    appEl.classList.remove('screen-shake-active');
+  }, 600);
+}
+
+/* ==========================================================================
+   7. ระบบจับเวลาฝั่งละ 1 นาที และอัปเดตเส้นชัยตรงกลาง
+   ========================================================================== */
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `⏱️ ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function updateTimersUI() {
+  const t1El = document.getElementById('timer-p1');
+  const t2El = document.getElementById('timer-p2');
+  t1El.textContent = formatTime(game.timeLeft[1]);
+  t2El.textContent = formatTime(game.timeLeft[2]);
+
+  t1El.classList.toggle('low-time', game.timeLeft[1] <= 10);
+  t2El.classList.toggle('low-time', game.timeLeft[2] <= 10);
+}
+
+function startTurnTimer() {
+  stopTurnTimer();
+  game.timerInterval = setInterval(() => {
+    if (game.isLocked || game.isGameOver) return;
+    const p = game.activePlayer;
+    if (game.timeLeft[p] > 0) {
+      game.timeLeft[p]--;
+      updateTimersUI();
+      if (game.timeLeft[p] <= 5 && game.timeLeft[p] > 0) {
+        sfx.playTone(880, 'sine', 0.06, 0.1);
+      }
+    }
+    if (game.timeLeft[p] <= 0) {
+      stopTurnTimer();
+      finishGame(`⏰ หมดเวลาของ ผู้เล่น ${p}!`);
+    }
+  }, 1000);
+}
+
+function stopTurnTimer() {
+  if (game.timerInterval) {
+    clearInterval(game.timerInterval);
+    game.timerInterval = null;
+  }
+}
+
+function updateRaceTrack() {
+  const p1Left = 6 + Math.min(game.scores[1], 5) * 8;
+  const p2Left = 94 - Math.min(game.scores[2], 5) * 8;
+  document.getElementById('racer-p1').style.left = `${p1Left}%`;
+  document.getElementById('racer-p2').style.left = `${p2Left}%`;
+}
+
+function updateScoreboardUI() {
+  document.getElementById('p1-score').textContent = game.scores[1];
+  document.getElementById('p2-score').textContent = game.scores[2];
+  updateRaceTrack();
+}
+
+/* ==========================================================================
+   8. เริ่มเกม สลับฝั่งเล่น และตรวจคำตอบเวลาเข็มนาฬิกา
+   ========================================================================== */
+function openCharacterSelect() {
+  sfx.unlock();
+  sfx.tap();
+  document.getElementById('intro-clock-overlay').classList.add('hidden');
+  document.getElementById('start-overlay').classList.remove('hidden');
+}
+
+function startNewMatch() {
+  sfx.unlock();
+  sfx.tap();
+  stopVictoryFireworks();
+
+  game.questions = draw10UniqueClocksFromBank();
+  game.currentIndex = 0;
+  game.activePlayer = 1;
+  game.scores = { 1: 0, 2: 0 };
+  game.timeLeft = { 1: 60, 2: 60 };
+  game.inputHour = '';
+  game.inputMin = '';
+  game.activeField = 'hour';
+  game.isLocked = false;
+  game.isGameOver = false;
+
+  document.getElementById('hud-avatar-1').textContent = game.avatars[1];
+  document.getElementById('hud-avatar-2').textContent = game.avatars[2];
+  document.getElementById('racer-p1').textContent = game.avatars[1];
+  document.getElementById('racer-p2').textContent = game.avatars[2];
+  document.getElementById('panel-avatar-1').textContent = game.avatars[1];
+  document.getElementById('panel-avatar-2').textContent = game.avatars[2];
+
+  document.getElementById('intro-clock-overlay').classList.add('hidden');
+  document.getElementById('start-overlay').classList.add('hidden');
+  document.getElementById('end-overlay').classList.add('hidden');
+
+  updateScoreboardUI();
+  updateTimersUI();
+  renderCurrentTurn();
+  startTurnTimer();
+}
+
+function renderCurrentTurn() {
+  game.inputHour = '';
+  game.inputMin = '';
+  game.activeField = 'hour';
+  game.isLocked = false;
+
+  const q = game.questions[game.currentIndex];
+  const isP1 = game.activePlayer === 1;
+
+  document.getElementById('round-badge').textContent = `ข้อที่ ${game.currentIndex + 1} / 10`;
+  setClockHands(q.hour, q.minute);
+
+  const feedback = document.getElementById('feedback-msg');
+  feedback.textContent = '';
+
+  [1, 2].forEach(p => {
+    document.getElementById(`p${p}-hour-box`).textContent = '?';
+    document.getElementById(`p${p}-min-box`).textContent = '?';
+    document.getElementById(`p${p}-hour-box`).classList.remove('focused');
+    document.getElementById(`p${p}-min-box`).classList.remove('focused');
+  });
+  updateInputBoxesUI();
+
+  const topP1 = document.getElementById('top-p1-card');
+  const topP2 = document.getElementById('top-p2-card');
+  const panel1 = document.getElementById('panel-p1');
+  const panel2 = document.getElementById('panel-p2');
+
+  if (isP1) {
+    topP1.classList.add('active-turn');
+    topP2.classList.remove('active-turn');
+    panel1.classList.replace('inactive', 'active');
+    panel2.classList.replace('active', 'inactive');
+  } else {
+    topP2.classList.add('active-turn');
+    topP1.classList.remove('active-turn');
+    panel2.classList.replace('inactive', 'active');
+    panel1.classList.replace('active', 'inactive');
+  }
+}
+
+function handleKeyPress(player, key) {
+  if (game.isLocked || game.isGameOver || player !== game.activePlayer) return;
+  sfx.unlock();
+
+  if (key === 'ลบ') {
+    sfx.tap();
+    if (game.activeField === 'min') {
+      if (game.inputMin.length > 0) {
+        game.inputMin = game.inputMin.slice(0, -1);
+      } else {
+        game.activeField = 'hour';
+        game.inputHour = game.inputHour.slice(0, -1);
+      }
+    } else {
+      game.inputHour = game.inputHour.slice(0, -1);
+    }
+    updateInputBoxesUI();
+    return;
+  }
+
+  if (key === 'ตอบ') {
+    if (game.inputHour === '') {
+      game.activeField = 'hour';
+      updateInputBoxesUI();
+      return;
+    }
+    if (game.inputMin === '') {
+      game.activeField = 'min';
+      updateInputBoxesUI();
+      return;
+    }
+    checkAnswer();
+    return;
+  }
+
+  sfx.tap();
+  if (game.activeField === 'hour') {
+    if (game.inputHour.length < 2) {
+      const nextHour = game.inputHour + key;
+      game.inputHour = nextHour;
+      if (nextHour.length === 2 || (nextHour.length === 1 && Number(key) >= 2)) {
+        game.activeField = 'min';
+      }
+    }
+  } else {
+    if (game.inputMin.length < 2) {
+      game.inputMin += key;
+    }
+  }
+  updateInputBoxesUI();
+}
+
+function checkAnswer() {
+  game.isLocked = true;
+  const q = game.questions[game.currentIndex];
+  const userHour = Number(game.inputHour);
+  const userMin = Number(game.inputMin);
+  const feedback = document.getElementById('feedback-msg');
+
+  flipMinuteCardHint(q.minute);
+
+  const formattedMin = String(q.minute).padStart(2, '0');
+  if (userHour === q.hour && userMin === q.minute) {
+    sfx.cheerCorrect();
+    const teamColor = game.activePlayer === 1 ? '#00c8ff' : '#ff4da6';
+    triggerTopDownFireworks(teamColor);
+
+    game.scores[game.activePlayer] += 1;
+    updateScoreboardUI();
+    feedback.style.color = 'var(--green)';
+    feedback.textContent = `🎉 เย้! ถูกต้อง ${q.hour} นาฬิกา ${formattedMin} นาที (+1 คะแนน)`;
+  } else {
+    sfx.wrong();
+    triggerScreenShake();
+    feedback.style.color = '#ff6b8b';
+    feedback.textContent = `💥 ผิดจ้า! เวลาที่ถูกคือ ${q.hour} นาฬิกา ${formattedMin} นาที`;
+  }
+
+  setTimeout(() => {
+    if (game.isGameOver) return;
+    if (game.currentIndex >= 9) {
+      finishGame('สรุปผลการแข่งขันทั้ง 10 ข้อ');
+    } else {
+      game.currentIndex += 1;
+      game.activePlayer = game.activePlayer === 1 ? 2 : 1;
+      renderCurrentTurn();
+    }
+  }, 1650);
+}
+
+/* ==========================================================================
+   9. หน้าสรุปผลผู้ชนะ + เอฟเฟกต์พลุเต็มจอตลอดเวลา
+   ========================================================================== */
+function finishGame(reasonText) {
+  if (game.isGameOver) return;
+  game.isGameOver = true;
+  stopTurnTimer();
+  sfx.win();
+
+  const s1 = game.scores[1];
+  const s2 = game.scores[2];
+
+  document.getElementById('final-name-1').textContent = `${game.avatars[1]} ผู้เล่น 1 (ฝั่งซ้าย)`;
+  document.getElementById('final-name-2').textContent = `${game.avatars[2]} ผู้เล่น 2 (ฝั่งขวา)`;
+  document.getElementById('final-p1').textContent = s1;
+  document.getElementById('final-p2').textContent = s2;
+  document.getElementById('winner-subtitle').textContent = reasonText;
+
+  const titleEl = document.getElementById('winner-title');
+  if (game.timeLeft[1] <= 0) {
+    titleEl.textContent = '🏆 ผู้เล่น(ขวา)ชนะ!';
+  } else if (game.timeLeft[2] <= 0) {
+    titleEl.textContent = '🏆 ผู้เล่น(ซ้าย)ชนะ!';
+  } else if (s1 > s2) {
+    titleEl.textContent = '🏆 ผู้เล่น(ซ้าย)ชนะ!';
+  } else if (s2 > s1) {
+    titleEl.textContent = '🏆 ผู้เล่น(ขวา)ชนะ!';
+  } else {
+    titleEl.textContent = '🤝 เสมอกันทั้ง 2 ฝั่ง!';
+  }
+
+  document.getElementById('end-overlay').classList.remove('hidden');
+
+  victoryLoopActive = true;
+  spawnFullVictoryFirework();
+  spawnFullVictoryFirework();
+  ensureFxLoop();
+}
+
+window.addEventListener('keydown', e => {
+  if (!document.getElementById('intro-clock-overlay').classList.contains('hidden')) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      openCharacterSelect();
+    }
+    return;
+  }
+  if (game.isLocked || game.isGameOver) return;
+  if (!document.getElementById('start-overlay').classList.contains('hidden')) return;
+
+  if (e.key >= '0' && e.key <= '9') {
+    handleKeyPress(game.activePlayer, e.key);
+  } else if (e.key === 'Backspace' || e.key === 'Delete') {
+    handleKeyPress(game.activePlayer, 'ลบ');
+  } else if (e.key === 'Enter') {
+    handleKeyPress(game.activePlayer, 'ตอบ');
+  } else if (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    selectTimeField(game.activePlayer, game.activeField === 'hour' ? 'min' : 'hour');
+  }
+});
+
+document.getElementById('intro-clock-overlay').addEventListener('click', openCharacterSelect);
+document.getElementById('btn-audio').addEventListener('click', () => sfx.toggleMute());
+document.getElementById('btn-start').addEventListener('click', startNewMatch);
+document.getElementById('btn-restart').addEventListener('click', startNewMatch);
+
+initTeachingClockSVG();
+renderAvatarSelectors();
+</script>
+</body>
+</html>
